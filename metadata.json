@@ -1,0 +1,7 @@
+{
+  "name": "Complify AI",
+  "description": "A global shopping and service assistant to help users find the best value across Shopping, Cabs, and Food Delivery.",
+  "requestFramePermissions": [
+    "geolocation"
+  ]
+}

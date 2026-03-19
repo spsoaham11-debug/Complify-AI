@@ -1,0 +1,100 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: groupSessions
+    // Document ID: 6-digit invite code
+    // Fields:
+    //   - hostId: string (required) - UID of the host
+    //   - inviteCode: string (required) - 6-digit code
+    //   - members: list of maps (required) - { uid, name, hasPaid }
+    //   - memberUids: list of strings (required) - for security checks
+    //   - status: string (required) - 'idle', 'searching', 'booked'
+    //   - bookedRide: map (optional) - ride details
+    //   - createdAt: timestamp (required) - creation time
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isMember(memberUids) {
+      return isAuthenticated() && request.auth.uid in memberUids;
+    }
+
+    function isHost(hostId) {
+      return isAuthenticated() && request.auth.uid == hostId;
+    }
+
+    function isValidSession(data) {
+      return data.hostId is string &&
+             data.inviteCode is string &&
+             data.inviteCode.size() == 6 &&
+             data.members is list &&
+             data.memberUids is list &&
+             data.status in ['idle', 'searching', 'booked'] &&
+             data.createdAt is timestamp;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        ((exists(/databases/$(database)/documents/users/$(request.auth.uid)) && get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin') ||
+          (request.auth.token.email == "spsoaham11@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    match /users/{userId} {
+      allow read: if isAuthenticated() && (request.auth.uid == userId || isAdmin());
+      allow create: if isAuthenticated() && request.auth.uid == userId && (request.resource.data.role == 'user' || isAdmin());
+      allow update: if isAuthenticated() && (isAdmin() || (request.auth.uid == userId && request.resource.data.role == resource.data.role));
+    }
+
+    match /deals/{dealId} {
+      // Anyone can read deals
+      allow read: if true;
+      // Only admins can write deals
+      allow write: if isAdmin();
+    }
+
+    match /groupSessions/{sessionId} {
+      // Allow get if authenticated (to join)
+      allow get: if isAuthenticated();
+      
+      // Allow list only if user is a member
+      allow list: if isAuthenticated() && isMember(resource.data.memberUids);
+
+      // Allow create if authenticated and data is valid
+      allow create: if isAuthenticated() && 
+                    isValidSession(request.resource.data) && 
+                    request.resource.data.hostId == request.auth.uid &&
+                    request.resource.data.memberUids.size() == 1 &&
+                    request.resource.data.memberUids[0] == request.auth.uid;
+
+      // Allow update:
+      // 1. Host can update anything (validating schema)
+      // 2. Members can join (add themselves to members and memberUids)
+      // 3. Members can update their own hasPaid status
+      allow update: if isAuthenticated() && isValidSession(request.resource.data) && (
+        // Host updates
+        isHost(resource.data.hostId) ||
+        
+        // Member joining or updating their own payment status
+        (request.resource.data.hostId == resource.data.hostId &&
+         request.resource.data.inviteCode == resource.data.inviteCode &&
+         request.resource.data.status == resource.data.status &&
+         request.resource.data.createdAt == resource.data.createdAt)
+      );
+    }
+
+    // Default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

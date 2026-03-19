@@ -1,0 +1,90 @@
+{
+  "entities": {
+    "GroupSession": {
+      "title": "Group Session",
+      "description": "A collaborative cab booking and split-pay session.",
+      "type": "object",
+      "properties": {
+        "hostId": {
+          "type": "string",
+          "description": "The UID of the user who created the session."
+        },
+        "inviteCode": {
+          "type": "string",
+          "description": "A unique 6-digit code for joining the session."
+        },
+        "members": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "uid": { "type": "string" },
+              "name": { "type": "string" },
+              "hasPaid": { "type": "boolean" }
+            },
+            "required": ["uid", "name", "hasPaid"]
+          },
+          "description": "List of participants in the group ride."
+        },
+        "memberUids": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "List of participant UIDs for security rules."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["idle", "searching", "booked"],
+          "description": "Current status of the group session."
+        },
+        "bookedRide": {
+          "type": "object",
+          "description": "Details of the ride confirmed by the host."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "When the session was created."
+        }
+      },
+      "required": ["hostId", "inviteCode", "members", "status", "createdAt"]
+    },
+    "User": {
+      "title": "User",
+      "description": "User profile and role information.",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string", "format": "email" },
+        "role": { "type": "string", "enum": ["user", "admin"] }
+      },
+      "required": ["uid", "email", "role"]
+    },
+    "Deal": {
+      "title": "Deal",
+      "description": "A promotional banner for the home screen.",
+      "type": "object",
+      "properties": {
+        "imageUrl": { "type": "string", "description": "URL of the banner image." },
+        "targetUrl": { "type": "string", "description": "URL to navigate to when clicked." },
+        "title": { "type": "string", "description": "Short title of the deal." },
+        "category": { "type": "string", "enum": ["Cabs", "Food", "Shopping", "General"] },
+        "expiryDate": { "type": "string", "format": "date-time", "description": "When the deal expires." }
+      },
+      "required": ["imageUrl", "targetUrl", "title", "category", "expiryDate"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles."
+    },
+    "/groupSessions/{sessionId}": {
+      "schema": "GroupSession",
+      "description": "Collection of active group ride sessions."
+    },
+    "/deals/{dealId}": {
+      "schema": "Deal",
+      "description": "Promotional banners for the home screen."
+    }
+  }
+}
